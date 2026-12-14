@@ -33,6 +33,8 @@ export const hi = {
   "brand.location":
     "S-14/02, Second Floor, Karamat Market, Nishatganj, Lucknow.",
 
+  "thought.label": "आज का विचार",
+
   "footer.categories": "श्रेणियाँ",
   "footer.institution": "संस्थान",
   "footer.rss": "आरएसएस फ़ीड",

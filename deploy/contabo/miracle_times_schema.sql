@@ -163,5 +163,23 @@ CREATE TABLE `users` (
   UNIQUE KEY `email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `daily_quotes` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `text_hi` varchar(500) NOT NULL,
+  `text_en` varchar(500) NOT NULL,
+  `starts_at` datetime NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_daily_quotes_window` (`starts_at`,`expires_at`),
+  KEY `idx_daily_quotes_expires` (`expires_at`),
+  KEY `idx_daily_quotes_created_by` (`created_by`),
+  CONSTRAINT `fk_daily_quotes_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
 SET FOREIGN_KEY_CHECKS=1;

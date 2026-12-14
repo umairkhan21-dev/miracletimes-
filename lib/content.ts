@@ -219,10 +219,13 @@ export function buildCategoryCounts(articles: Article[]): CategoryCount[] {
 export function buildHomepage(articles: Article[]): HomepageData {
   const all = sortByPublishedDesc(articles);
   const used = new Set<string>();
+  // Lead: newest Featured story wins. If none are featured, fall back to newest overall.
+  // Only one main slot — marking many as featured still yields a single lead.
   const featured = all.filter((article) => article.featured);
   const lead = take(featured.length ? featured : all, used, 1)[0] ?? null;
 
-  const supporting = take(all, used, 3);
+  // Middle column under the lead: show up to 10 next stories to fill the blank stack.
+  const supporting = take(all, used, 10);
   const latestSide = take(all, used, 5);
   const fresh = take(all, used, 4);
   const sections: HomeSection[] = sectionDefs

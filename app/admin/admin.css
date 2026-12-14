@@ -417,6 +417,14 @@
   background: var(--admin-blue-soft);
   color: var(--admin-blue);
 }
+.admin-badge.active {
+  background: var(--admin-green-soft);
+  color: var(--admin-green);
+}
+.admin-badge.expired {
+  background: #eeeae2;
+  color: #585248;
+}
 
 .admin-toolbar {
   display: flex;

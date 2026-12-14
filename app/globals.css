@@ -169,8 +169,51 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 20px 28px;
   padding: 14px 0 12px;
+}
+
+.mast-aside {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px 28px;
+  min-width: 0;
+}
+
+.thought-of-day {
+  flex: 0 1 18rem;
+  min-width: 0;
+  max-width: 18rem;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--red);
+  text-align: right;
+}
+
+.thought-label {
+  margin: 0 0 2px;
+  color: var(--red);
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.thought-quote {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: clamp(0.84rem, 1.1vw, 0.95rem);
+  font-style: italic;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .brand-lockup,
@@ -246,7 +289,12 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   max-width: 18rem;
 }
 
-.mast-search { display: flex; align-items: center; }
+.mast-search {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: auto;
+}
 
 .search-form {
   display: flex;
@@ -257,7 +305,7 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
 }
 
 .search-form input {
-  width: min(240px, 42vw);
+  width: min(200px, 28vw);
   border: 0;
   background: transparent;
   padding: 8px 12px;
@@ -267,8 +315,6 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
 .search-form input:focus { outline: none; }
 
 .search-form:focus-within { outline: 2px solid var(--red); outline-offset: 2px; }
-
-.search-toggle { display: none; }
 
 .icon-btn {
   display: inline-flex;
@@ -280,6 +326,8 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   background: transparent;
   cursor: pointer;
 }
+
+.mast-search .search-toggle { display: none; }
 
 .cat-nav {
   position: sticky;
@@ -529,7 +577,11 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   border-bottom: 1px solid var(--line);
 }
 
-.support-card { grid-template-columns: 112px minmax(0, 1fr); }
+.support-card {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0;
+}
 
 .text-item { grid-template-columns: 84px minmax(0, 1fr); }
 
@@ -550,6 +602,13 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   text-overflow: ellipsis;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.support-card h2,
+.support-card h3 {
+  font-size: 0.98rem;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .latest-col,
@@ -1014,12 +1073,42 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   font-size: 0.85rem;
 }
 
+@media (max-width: 900px) {
+  .thought-of-day { max-width: 13.5rem; }
+}
+
 @media (max-width: 720px) {
-  .search-toggle { display: inline-flex; }
+  .mast-search .search-toggle { display: inline-flex; }
   .search-form { display: none; }
-  .mast-search.is-open { flex: 1 1 100%; }
+  .mast-search.is-open { flex: 1 1 100%; order: 2; }
   .mast-search.is-open .search-form { display: flex; width: 100%; }
-  .masthead-inner { flex-wrap: wrap; }
+  .masthead-inner {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  /* Promote search + thought to masthead flex children on small screens. */
+  .mast-aside { display: contents; }
+  .mast-search {
+    margin-right: 0;
+    margin-left: auto;
+    order: 1;
+  }
+  .thought-of-day {
+    flex: 1 1 100%;
+    order: 3;
+    max-width: none;
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+  .thought-label { font-size: 0.68rem; }
+  .thought-quote {
+    font-size: 0.88rem;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
   .search-form input { width: auto; flex: 1; }
   .ticker-pause { font-size: 0.82rem; }
 }
@@ -1049,7 +1138,7 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   .wrap { width: min(1120px, calc(100% - 24px)); }
   .brand-lockup,
   .footer-lockup { --brand-size: clamp(1.25rem, 5.5vw, 1.7rem); }
-  .support-card { grid-template-columns: 96px minmax(0, 1fr); }
+  .support-card { grid-template-columns: 88px minmax(0, 1fr); }
   .story-card--row { grid-template-columns: 104px minmax(0, 1fr); }
   .lead-title {
     -webkit-line-clamp: 3;

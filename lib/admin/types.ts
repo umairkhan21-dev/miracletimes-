@@ -98,6 +98,20 @@ export type AdminMedia = {
   createdAt?: string;
 };
 
+export type AdminQuoteStatus = "active" | "scheduled" | "expired";
+
+export type AdminQuote = {
+  id: number;
+  textHi: string;
+  textEn: string;
+  startsAt: string | null;
+  expiresAt: string | null;
+  status: AdminQuoteStatus;
+  createdBy?: number | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
 export type ArticleWritePayload = {
   publicId: string;
   status?: ArticleStatus;

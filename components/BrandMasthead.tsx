@@ -1,6 +1,7 @@
 "use client";
 
 import { MastheadSearch } from "@/components/MastheadSearch";
+import { ThoughtOfTheDay } from "@/components/ThoughtOfTheDay";
 import { useT } from "@/components/LanguageProvider";
 import { demoPath } from "@/lib/paths";
 import { site } from "@/lib/site";
@@ -27,7 +28,10 @@ export function BrandMasthead() {
           <span className="brand-name">{site.name}</span>
           <span className="brand-tag">{t("brand.tagline")}</span>
         </Link>
-        <MastheadSearch />
+        <div className="mast-aside">
+          <MastheadSearch />
+          <ThoughtOfTheDay />
+        </div>
       </div>
     </div>
   );

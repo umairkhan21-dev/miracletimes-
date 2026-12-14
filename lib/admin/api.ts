@@ -4,6 +4,7 @@ import type {
   AdminArticleListItem,
   AdminCategory,
   AdminMedia,
+  AdminQuote,
   AdminUser,
   ArticleStatus,
   ArticleWritePayload,
@@ -180,6 +181,44 @@ export async function archiveAdminArticle(id: number) {
 export async function fetchAdminCategories() {
   const { data } = await adminRequest<AdminCategory[]>("/categories/admin");
   return Array.isArray(data) ? data : [];
+}
+
+export async function fetchAdminQuotes() {
+  const { data } = await adminRequest<AdminQuote[]>("/quotes/admin");
+  return Array.isArray(data) ? data : [];
+}
+
+export async function createAdminQuote(payload: {
+  textHi: string;
+  textEn: string;
+  startsAt?: string | null;
+}) {
+  const { data } = await adminRequest<AdminQuote>("/quotes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data;
+}
+
+export async function updateAdminQuote(
+  id: number,
+  payload: Partial<{
+    textHi: string;
+    textEn: string;
+    startsAt: string | null;
+  }>,
+) {
+  const { data } = await adminRequest<AdminQuote>(`/quotes/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+  return data;
+}
+
+export async function deleteAdminQuote(id: number) {
+  await adminRequest<{ id: number }>(`/quotes/${id}`, {
+    method: "DELETE",
+  });
 }
 
 export async function createAdminCategory(payload: {

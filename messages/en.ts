@@ -35,6 +35,8 @@ export const en: Messages = {
   "brand.location":
     "S-14/02, Second Floor, Karamat Market, Nishatganj, Lucknow.",
 
+  "thought.label": "Thought of the day",
+
   "footer.categories": "Categories",
   "footer.institution": "Organization",
   "footer.rss": "RSS feed",

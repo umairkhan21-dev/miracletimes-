@@ -451,6 +451,33 @@ export async function fetchCategoryBySlug(
   return normalizeCategory(data);
 }
 
+export type ActiveQuote = {
+  id: number;
+  text: string;
+  language: Locale;
+  startsAt: string | null;
+  expiresAt: string | null;
+};
+
+/** Live Thought of the Day — null when none is active or API is unavailable. */
+export async function fetchActiveQuote(
+  language: Locale = "hi",
+): Promise<ActiveQuote | null> {
+  if (!isApiConfigured() && process.env.NODE_ENV === "production") {
+    return null;
+  }
+  try {
+    const { data } = await apiGet<ActiveQuote | null>(
+      "/quotes/active",
+      { language },
+      { cache: "no-store" },
+    );
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 /** Collect published slugs for both languages (optional prerender / sitemap). */
 export async function fetchPublishedSlugs(): Promise<string[]> {
   if (!isApiConfigured()) return [];
