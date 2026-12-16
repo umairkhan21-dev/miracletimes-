@@ -1,18 +1,48 @@
 const { z } = require("zod");
 const { languageCode } = require("./articleValidators");
 
-const createQuoteSchema = z.object({
-  textHi: z.string().trim().min(1).max(500),
-  textEn: z.string().trim().min(1).max(500),
-  /** Optional start time; defaults to now. Expiry is always start + 24 hours. */
-  startsAt: z.string().datetime().optional().nullable(),
-});
+const quoteText = z.string().trim().max(500);
 
-const updateQuoteSchema = z.object({
-  textHi: z.string().trim().min(1).max(500).optional(),
-  textEn: z.string().trim().min(1).max(500).optional(),
-  startsAt: z.string().datetime().optional().nullable(),
-});
+const createQuoteSchema = z
+  .object({
+    textHi: quoteText.optional().default(""),
+    textEn: quoteText.optional().default(""),
+    /** Optional start time; defaults to now. Quotes stay until replaced. */
+    startsAt: z.string().datetime().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.textHi && !data.textEn) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide Hindi or English quote text (or both).",
+        path: ["textHi"],
+      });
+    }
+  });
+
+const updateQuoteSchema = z
+  .object({
+    textHi: quoteText.optional(),
+    textEn: quoteText.optional(),
+    startsAt: z.string().datetime().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const touchingText =
+      data.textHi !== undefined || data.textEn !== undefined;
+    if (
+      touchingText &&
+      data.textHi !== undefined &&
+      data.textEn !== undefined &&
+      !data.textHi &&
+      !data.textEn
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide Hindi or English quote text (or both).",
+        path: ["textHi"],
+      });
+    }
+  });
 
 const quoteActiveQuerySchema = z.object({
   language: languageCode.optional().default("hi"),

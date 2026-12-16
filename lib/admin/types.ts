@@ -39,6 +39,7 @@ export type AdminArticle = {
   demoRank?: number | null;
   featuredImageId?: number | null;
   featuredImageUrl?: string | null;
+  gallery?: Array<{ id: number; fileUrl: string }>;
   authorId?: number | null;
   authorName?: string | null;
   publishedAt?: string | null;
@@ -119,6 +120,7 @@ export type ArticleWritePayload = {
   breaking?: boolean;
   demoRank?: number | null;
   featuredImageId?: number | null;
+  galleryImageIds?: number[];
   publishedAt?: string | null;
   scheduledAt?: string | null;
   categoryIds?: number[];

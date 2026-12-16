@@ -7,7 +7,7 @@ import {
   ContentUnavailable,
 } from "@/components/ContentStatus";
 import { EmptyState } from "@/components/EmptyState";
-import { NewsImage } from "@/components/NewsImage";
+import { StoryGallery } from "@/components/StoryGallery";
 import { ShareButtons } from "@/components/ShareButtons";
 import { useI18n } from "@/components/LanguageProvider";
 import { ApiError, resolveArticleForLocale } from "@/lib/api";
@@ -203,18 +203,18 @@ export function ArticleDetail({ slug, initialBundle = null }: Props) {
         <ShareButtons title={article.title} summary={article.summary} path={url} />
       </header>
 
-      <figure className="story-figure">
-        <div className="media media-lead">
-          <NewsImage
-            src={article.image}
-            alt={article.imageAlt}
-            priority
-            position={article.imagePosition}
-            sizes="(max-width: 760px) 100vw, 760px"
-          />
-        </div>
-        {article.imageCaption ? <figcaption>{article.imageCaption}</figcaption> : null}
-      </figure>
+      <StoryGallery
+        images={
+          article.images?.length
+            ? article.images
+            : article.image
+              ? [article.image]
+              : []
+        }
+        alt={article.imageAlt}
+        caption={article.imageCaption}
+        position={article.imagePosition}
+      />
 
       <div className="story-body">
         {article.content.map((block, index) =>

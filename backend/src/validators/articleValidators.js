@@ -54,6 +54,7 @@ const articleBaseObject = z.object({
   breaking: z.boolean().optional(),
   demoRank: z.number().int().positive().nullable().optional(),
   featuredImageId: z.number().int().positive().nullable().optional(),
+  galleryImageIds: z.array(z.number().int().positive()).max(5).optional(),
   authorId: z.number().int().positive().optional(),
   publishedAt: notPastDatetime.optional().nullable(),
   scheduledAt: notPastDatetime.optional().nullable(),
@@ -69,6 +70,15 @@ function hasUniqueLanguageCodes(translations) {
   return new Set(codes).size === codes.length;
 }
 
+function galleryMatchesFeatured(value) {
+  const ids = value.galleryImageIds;
+  if (!ids) return true;
+  if (new Set(ids).size !== ids.length) return false;
+  if (!ids.length) return value.featuredImageId == null;
+  if (value.featuredImageId == null) return true;
+  return ids.includes(value.featuredImageId);
+}
+
 const articleWriteSchema = articleBaseObject
   .refine(
     (value) =>
@@ -79,6 +89,10 @@ const articleWriteSchema = articleBaseObject
   .refine((value) => hasUniqueLanguageCodes(value.translations), {
     message: "translations must not contain duplicate languageCode values",
     path: ["translations"],
+  })
+  .refine(galleryMatchesFeatured, {
+    message: "Featured image must be one of the article images (maximum 5)",
+    path: ["galleryImageIds"],
   });
 
 const articleUpdateSchema = articleBaseObject
@@ -89,6 +103,10 @@ const articleUpdateSchema = articleBaseObject
   .refine((value) => hasUniqueLanguageCodes(value.translations), {
     message: "translations must not contain duplicate languageCode values",
     path: ["translations"],
+  })
+  .refine(galleryMatchesFeatured, {
+    message: "Featured image must be one of the article images (maximum 5)",
+    path: ["galleryImageIds"],
   });
 
 const idParamSchema = z.object({

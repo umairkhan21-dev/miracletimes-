@@ -224,8 +224,8 @@ export function buildHomepage(articles: Article[]): HomepageData {
   const featured = all.filter((article) => article.featured);
   const lead = take(featured.length ? featured : all, used, 1)[0] ?? null;
 
-  // Middle column under the lead: show up to 10 next stories to fill the blank stack.
-  const supporting = take(all, used, 10);
+  // Middle column under the lead: up to 5 supporting stories; rest go to side/category shelves.
+  const supporting = take(all, used, 5);
   const latestSide = take(all, used, 5);
   const fresh = take(all, used, 4);
   const sections: HomeSection[] = sectionDefs

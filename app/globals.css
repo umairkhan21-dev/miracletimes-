@@ -188,7 +188,7 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   max-width: 18rem;
   padding: 2px 0 2px 14px;
   border-left: 2px solid var(--red);
-  text-align: right;
+  text-align: left;
 }
 
 .thought-label {
@@ -293,7 +293,6 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  margin-right: auto;
 }
 
 .search-form {
@@ -889,6 +888,35 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   color: var(--muted);
   font-size: 0.85rem;
   line-height: 1.5;
+}
+
+.story-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.story-thumb {
+  width: 76px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #efe9de;
+  cursor: pointer;
+}
+
+.story-thumb.is-active {
+  border-color: var(--red);
+}
+
+.story-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .story-body p,

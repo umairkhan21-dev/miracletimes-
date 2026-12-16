@@ -348,10 +348,16 @@ async function deleteMedia(id, actor) {
   }
 
   const refs = await query(
-    "SELECT id FROM articles WHERE featured_image_id = ? LIMIT 1",
+    `SELECT id FROM articles WHERE featured_image_id = ? LIMIT 1`,
     [id],
   );
-  if (refs.length) {
+  const galleryRefs = refs.length
+    ? refs
+    : await query(
+        "SELECT article_id AS id FROM article_images WHERE media_id = ? LIMIT 1",
+        [id],
+      );
+  if (galleryRefs.length) {
     throw new AppError("Media is still referenced by an article", 409, {
       code: "MEDIA_IN_USE",
     });

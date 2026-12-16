@@ -194,12 +194,16 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
   const [featured, setFeatured] = useState(false);
   const [breaking, setBreaking] = useState(false);
   const [featuredImageId, setFeaturedImageId] = useState<number | null>(null);
-  const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null);
+  const [gallery, setGallery] = useState<Array<{ id: number; url: string }>>(
+    [],
+  );
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
-  const [dragActive, setDragActive] = useState(false);
+  const [dragSlot, setDragSlot] = useState<"featured" | "gallery" | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dragDepthRef = useRef(0);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const featuredDragDepthRef = useRef(0);
+  const galleryDragDepthRef = useRef(0);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const imageSectionRef = useRef<HTMLDivElement>(null);
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
@@ -264,10 +268,13 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
         setFeatured(article.featured);
         setBreaking(article.breaking);
         setFeaturedImageId(article.featuredImageId ?? null);
-        setFeaturedImageUrl(
-          article.featuredImageUrl
-            ? resolveMediaUrl(article.featuredImageUrl)
-            : null,
+        setGallery(
+          (article.gallery || [])
+            .filter((item) => item.id && item.fileUrl)
+            .map((item) => ({
+              id: item.id,
+              url: resolveMediaUrl(item.fileUrl),
+            })),
         );
         setCategoryIds(article.categories.map((item) => item.id));
         setTagsText((article.tags || []).join(", "));
@@ -479,7 +486,11 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
       status: nextStatus,
       featured,
       breaking,
-      featuredImageId,
+      featuredImageId:
+        featuredImageId && gallery.some((item) => item.id === featuredImageId)
+          ? featuredImageId
+          : null,
+      galleryImageIds: gallery.map((item) => item.id),
       // Omit unchanged datetimes on edit so historical values are not re-validated.
       publishedAt: !isEdit
         ? fromDatetimeLocalValue(publishedAtLocal)
@@ -500,6 +511,12 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
   }
 
   function validatePayload(payload: ArticleWritePayload) {
+    if (
+      payload.galleryImageIds?.length &&
+      !payload.featuredImageId
+    ) {
+      return "Add a featured image. It is the main image for this article.";
+    }
     if (!payload.publicId) return "Public ID is required.";
     if (!payload.categoryIds?.length) return "Select at least one category.";
     if (!payload.translations.length) {
@@ -653,52 +670,145 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
     }
   }
 
-  async function onUpload(file: File | null) {
-    if (!file || uploadingImage) return;
+  async function uploadInto(
+    target: "featured" | "gallery",
+    fileList: FileList | File[] | null,
+  ) {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length || uploadingImage) return;
+
+    const extraCount = gallery.filter((item) => item.id !== featuredImageId)
+      .length;
+    const room = target === "featured" ? 1 : 4 - extraCount;
+
+    if (room <= 0) {
+      setImageError(
+        "The extra images are full. An article can have 4 images besides the featured image.",
+      );
+      setMessage(null);
+      return;
+    }
+
+    const batch = (target === "featured" ? incoming.slice(0, 1) : incoming).slice(
+      0,
+      room,
+    );
+    const overflow = incoming.length - batch.length;
     setImageError(null);
     setMessage(null);
     setUploadingImage(true);
+    const added: Array<{ id: number; url: string }> = [];
+    const problems: string[] = [];
+
     try {
-      assertImageWithinLimit(file);
-      const uploaded = await uploadAdminMedia(file);
-      setFeaturedImageId(uploaded.id);
-      setFeaturedImageUrl(uploaded.fileUrl);
-      setImageError(null);
-      setMessage("Image uploaded and selected.");
-    } catch (err) {
-      const messageText =
-        err instanceof ApiError || err instanceof Error
-          ? err.message
-          : "Upload failed.";
-      // Keep image upload feedback next to the featured-image control.
-      setImageError(messageText);
-      requestAnimationFrame(() => {
-        imageSectionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
+      for (const file of batch) {
+        try {
+          assertImageWithinLimit(file);
+          const uploaded = await uploadAdminMedia(file);
+          added.push({ id: uploaded.id, url: uploaded.fileUrl });
+        } catch (err) {
+          const messageText =
+            err instanceof ApiError || err instanceof Error
+              ? err.message
+              : "Upload failed.";
+          problems.push(`${file.name}: ${messageText}`);
+        }
+      }
+
+      if (added.length && target === "featured") {
+        const nextFeatured = added[0];
+        setGallery((current) => {
+          const withoutOld = featuredImageId
+            ? current.filter((item) => item.id !== featuredImageId)
+            : current;
+          if (withoutOld.some((item) => item.id === nextFeatured.id)) {
+            return withoutOld;
+          }
+          return [nextFeatured, ...withoutOld].slice(0, 5);
         });
-      });
+        setFeaturedImageId(nextFeatured.id);
+        setMessage("Featured image updated.");
+      } else if (added.length) {
+        setGallery((current) => {
+          const next = [...current];
+          for (const item of added) {
+            if (next.length >= 5) break;
+            if (!next.some((entry) => entry.id === item.id)) next.push(item);
+          }
+          return next;
+        });
+        setMessage(
+          added.length === 1
+            ? "Extra image uploaded."
+            : `${added.length} extra images uploaded.`,
+        );
+      }
+
+      if (target === "featured" && incoming.length > 1) {
+        problems.push("Only the first file was used for the featured image.");
+      }
+      if (overflow && target === "gallery") {
+        problems.push(
+          "Only 4 extra images can be added, 5 images in total with the featured image.",
+        );
+      }
+      if (problems.length) {
+        setImageError(problems.join(" "));
+        requestAnimationFrame(() => {
+          imageSectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        });
+      }
     } finally {
       setUploadingImage(false);
     }
   }
 
-  function onDragEnter(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current += 1;
-    if (event.dataTransfer.types.includes("Files")) {
-      setDragActive(true);
-    }
+  function selectFeaturedImage(item: { id: number; url: string }) {
+    setFeaturedImageId(item.id);
+    setImageError(null);
+    setMessage("Featured image updated.");
   }
 
-  function onDragLeave(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) {
-      setDragActive(false);
+  function removeGalleryImage(id: number) {
+    setGallery((current) => current.filter((item) => item.id !== id));
+    if (featuredImageId === id) {
+      setFeaturedImageId(null);
     }
+    setImageError(null);
+    setMessage(
+      featuredImageId === id
+        ? "Featured image removed."
+        : "Extra image removed.",
+    );
+  }
+
+  function onDragEnter(slot: "featured" | "gallery") {
+    return (event: DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const depth =
+        slot === "featured" ? featuredDragDepthRef : galleryDragDepthRef;
+      depth.current += 1;
+      if (event.dataTransfer.types.includes("Files")) {
+        setDragSlot(slot);
+      }
+    };
+  }
+
+  function onDragLeave(slot: "featured" | "gallery") {
+    return (event: DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const depth =
+        slot === "featured" ? featuredDragDepthRef : galleryDragDepthRef;
+      depth.current = Math.max(0, depth.current - 1);
+      if (depth.current === 0) {
+        setDragSlot((current) => (current === slot ? null : current));
+      }
+    };
   }
 
   function onDragOver(event: DragEvent<HTMLDivElement>) {
@@ -707,13 +817,16 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
     event.dataTransfer.dropEffect = "copy";
   }
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = 0;
-    setDragActive(false);
-    const file = event.dataTransfer.files?.[0] || null;
-    void onUpload(file);
+  function onDrop(slot: "featured" | "gallery") {
+    return (event: DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const depth =
+        slot === "featured" ? featuredDragDepthRef : galleryDragDepthRef;
+      depth.current = 0;
+      setDragSlot((current) => (current === slot ? null : current));
+      void uploadInto(slot, event.dataTransfer.files);
+    };
   }
 
   function toggleCategory(id: number) {
@@ -853,96 +966,209 @@ export function ArticleEditor({ articleId }: { articleId?: number }) {
             </div>
           </div>
 
-          <div className="admin-card admin-card-pad" ref={imageSectionRef}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 12,
-                flexWrap: "wrap",
-                alignItems: "center",
-              }}
-            >
-              <strong>Featured image</strong>
-              <button
-                type="button"
-                className="admin-btn"
-                disabled={uploadingImage}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {uploadingImage ? "Uploading…" : "Upload image"}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                hidden
-                onChange={(event) => {
-                  void onUpload(event.target.files?.[0] || null);
-                  event.target.value = "";
-                }}
-              />
-            </div>
+          <div ref={imageSectionRef}>
             {imageError ? (
-              <div className="admin-alert error" style={{ marginTop: 12 }} role="alert">
+              <div className="admin-alert error" role="alert">
                 {imageError}
               </div>
             ) : null}
-            <div
-              className={`admin-dropzone ${dragActive ? "is-active" : ""} ${
-                featuredImageUrl ? "has-preview" : ""
-              } ${imageError ? "is-error" : ""}`}
-              onDragEnter={onDragEnter}
-              onDragLeave={onDragLeave}
-              onDragOver={onDragOver}
-              onDrop={onDrop}
-              role="button"
-              tabIndex={0}
-              aria-label="Drop an image here or use Upload image"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-            >
-              {featuredImageUrl ? (
-                <div className="admin-dropzone-preview">
-                  <div className="admin-dropzone-thumb">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={featuredImageUrl} alt="Selected featured" />
-                    <button
-                      type="button"
-                      className="admin-image-remove"
-                      aria-label="Remove selected image"
-                      title="Remove selected image"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setFeaturedImageId(null);
-                        setFeaturedImageUrl(null);
-                        setImageError(null);
-                        setMessage("Featured image removed.");
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
+            <div className="admin-card admin-card-pad">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <strong>Featured image</strong>
+                <button
+                  type="button"
+                  className="admin-btn"
+                  disabled={uploadingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {uploadingImage ? "Uploading…" : "Upload image"}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  hidden
+                  onChange={(event) => {
+                    void uploadInto("featured", event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+              <p className="admin-muted" style={{ marginTop: 8, marginBottom: 0 }}>
+                This is the main image on the article and on the homepage. Max
+                size 1 MB.
+              </p>
+              {gallery.find((item) => item.id === featuredImageId) ? (
+                <div className="admin-media-grid" style={{ marginTop: 14 }}>
+                  {gallery
+                    .filter((item) => item.id === featuredImageId)
+                    .map((item) => (
+                      <div key={item.id} className="admin-media-item is-selected">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.url} alt="" />
+                        <button
+                          type="button"
+                          className="admin-image-remove"
+                          aria-label="Remove featured image"
+                          title="Remove featured image"
+                          onClick={() => removeGalleryImage(item.id)}
+                        >
+                          ×
+                        </button>
+                        <div className="admin-media-meta">
+                          <strong>Main image</strong>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <div
+                  className={`admin-dropzone ${
+                    dragSlot === "featured" ? "is-active" : ""
+                  }`}
+                  onDragEnter={onDragEnter("featured")}
+                  onDragLeave={onDragLeave("featured")}
+                  onDragOver={onDragOver}
+                  onDrop={onDrop("featured")}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Drop the featured image here or use Upload image"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                >
                   <div className="admin-dropzone-copy">
-                    <strong>Featured image selected</strong>
-                    <span>Media #{featuredImageId}</span>
-                    <span>Drop a new image here to replace it</span>
+                    <strong>
+                      {dragSlot === "featured"
+                        ? "Drop the main image"
+                        : "Drag & drop the main image"}
+                    </strong>
+                    <span>or use the Upload image button</span>
+                    <span>1 image · 1 MB or smaller · JPEG, PNG, WebP, or AVIF</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="admin-card admin-card-pad">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <strong>More images</strong>
+                <button
+                  type="button"
+                  className="admin-btn"
+                  disabled={
+                    uploadingImage ||
+                    gallery.filter((item) => item.id !== featuredImageId).length >=
+                      4
+                  }
+                  onClick={() => galleryInputRef.current?.click()}
+                >
+                  {uploadingImage ? "Uploading…" : "Upload images"}
+                </button>
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  multiple
+                  hidden
+                  onChange={(event) => {
+                    void uploadInto("gallery", event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+              <p className="admin-muted" style={{ marginTop: 8, marginBottom: 0 }}>
+                Up to 4 more images, 5 in total with the featured image. These
+                show as thumbnails. On the article, a click moves that image
+                into the main spot. Each image must be 1 MB or smaller.
+              </p>
+              {gallery.filter((item) => item.id !== featuredImageId).length <
+              4 ? (
+                <div
+                  className={`admin-dropzone ${
+                    dragSlot === "gallery" ? "is-active" : ""
+                  }`}
+                  onDragEnter={onDragEnter("gallery")}
+                  onDragLeave={onDragLeave("gallery")}
+                  onDragOver={onDragOver}
+                  onDrop={onDrop("gallery")}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Drop extra images here or use Upload images"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      galleryInputRef.current?.click();
+                    }
+                  }}
+                >
+                  <div className="admin-dropzone-copy">
+                    <strong>
+                      {dragSlot === "gallery"
+                        ? "Drop extra images"
+                        : "Drag & drop extra images"}
+                    </strong>
+                    <span>or use the Upload images button</span>
+                    <span>
+                      {gallery.filter((item) => item.id !== featuredImageId).length}
+                      /4 extra images
+                    </span>
                   </div>
                 </div>
               ) : (
-                <div className="admin-dropzone-copy">
-                  <strong>
-                    {dragActive ? "Drop image to upload" : "Drag & drop an image"}
-                  </strong>
-                  <span>or use the Upload image button</span>
-                  <span>Max size 1 MB · JPEG, PNG, WebP, or AVIF</span>
-                </div>
+                <p className="admin-muted" style={{ marginTop: 12 }}>
+                  4 extra images added. Remove one to add another.
+                </p>
               )}
+              {gallery.some((item) => item.id !== featuredImageId) ? (
+                <div className="admin-media-grid" style={{ marginTop: 14 }}>
+                  {gallery
+                    .filter((item) => item.id !== featuredImageId)
+                    .map((item) => (
+                      <div key={item.id} className="admin-media-item">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.url} alt="" />
+                        <button
+                          type="button"
+                          className="admin-image-remove"
+                          aria-label="Remove extra image"
+                          title="Remove image"
+                          onClick={() => removeGalleryImage(item.id)}
+                        >
+                          ×
+                        </button>
+                        <div className="admin-media-meta">
+                          <button
+                            type="button"
+                            className="admin-btn"
+                            onClick={() => selectFeaturedImage(item)}
+                          >
+                            Set as featured
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : null}
             </div>
           </div>
 

@@ -391,7 +391,7 @@ async function getPublishedBySlug(slug, language = "hi") {
     throw new AppError("Article not found", 404, { code: "NOT_FOUND" });
   }
   const [article] = await hydrateArticles(bySlug, { includeContent: true });
-  return article;
+  return attachPublicGallery(article);
 }
 
 async function getTrending(language = "hi", limit = 8) {
@@ -437,6 +437,97 @@ async function replaceArticleCategories(connection, articleId, categoryIds) {
       [articleId, categoryId],
     );
   }
+}
+
+const MAX_ARTICLE_IMAGES = 5;
+
+function resolveGalleryPlan(payload) {
+  if (!Object.prototype.hasOwnProperty.call(payload, "galleryImageIds")) {
+    return null;
+  }
+
+  const seen = new Set();
+  const ids = [];
+  for (const value of payload.galleryImageIds || []) {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+
+  if (ids.length > MAX_ARTICLE_IMAGES) {
+    throw new AppError("An article can have at most 5 images", 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+
+  let featured =
+    payload.featuredImageId === undefined || payload.featuredImageId === null
+      ? null
+      : Number(payload.featuredImageId);
+  if (featured && !ids.includes(featured)) {
+    throw new AppError("Featured image must be one of the article images", 400, {
+      code: "VALIDATION_ERROR",
+    });
+  }
+  if (!featured) featured = ids[0] ?? null;
+  if (!ids.length) featured = null;
+
+  return { galleryImageIds: ids, featuredImageId: featured };
+}
+
+async function assertMediaIds(connection, mediaIds) {
+  if (!mediaIds.length) return;
+  const placeholders = mediaIds.map(() => "?").join(",");
+  const [rows] = await connection.execute(
+    `SELECT id FROM media WHERE id IN (${placeholders})`,
+    mediaIds,
+  );
+  if (rows.length !== mediaIds.length) {
+    throw new AppError("One or more images were not found", 400, {
+      code: "INVALID_IMAGE",
+    });
+  }
+}
+
+async function replaceArticleImages(connection, articleId, mediaIds) {
+  await assertMediaIds(connection, mediaIds);
+  await connection.execute("DELETE FROM article_images WHERE article_id = ?", [
+    articleId,
+  ]);
+  for (let index = 0; index < mediaIds.length; index += 1) {
+    await connection.execute(
+      `INSERT INTO article_images (article_id, media_id, sort_order)
+       VALUES (?, ?, ?)`,
+      [articleId, mediaIds[index], index],
+    );
+  }
+}
+
+async function loadGallery(articleId) {
+  const rows = await query(
+    `SELECT ai.media_id, m.file_url
+     FROM article_images ai
+     INNER JOIN media m ON m.id = ai.media_id
+     WHERE ai.article_id = ?
+     ORDER BY ai.sort_order ASC, ai.id ASC`,
+    [articleId],
+  );
+  return rows.map((row) => ({
+    id: Number(row.media_id),
+    fileUrl: row.file_url,
+  }));
+}
+
+async function attachPublicGallery(article) {
+  if (!article?.numericId) return article;
+  const gallery = await loadGallery(article.numericId);
+  const urls = [];
+  if (article.image) urls.push(article.image);
+  for (const item of gallery) {
+    if (item.fileUrl && !urls.includes(item.fileUrl)) urls.push(item.fileUrl);
+  }
+  return { ...article, images: urls };
 }
 
 async function replaceArticleTags(connection, articleId, tagIds) {
@@ -587,6 +678,10 @@ async function createArticle(payload, actor) {
     const authorId = isPublisher
       ? payload.authorId || actor.id
       : actor.id;
+    const galleryPlan = resolveGalleryPlan(payload);
+    const featuredImageId = galleryPlan
+      ? galleryPlan.featuredImageId
+      : payload.featuredImageId || null;
 
     const [result] = await connection.execute(
       `INSERT INTO articles (
@@ -597,7 +692,7 @@ async function createArticle(payload, actor) {
         payload.publicId,
         authorId,
         status,
-        payload.featuredImageId || null,
+        featuredImageId,
         isPublisher && payload.featured ? 1 : 0,
         isPublisher && payload.breaking ? 1 : 0,
         isPublisher ? (payload.demoRank ?? null) : null,
@@ -610,6 +705,15 @@ async function createArticle(payload, actor) {
     await replaceArticleCategories(connection, articleId, categoryIds);
     await replaceArticleTags(connection, articleId, tagIds);
     await upsertTranslations(connection, articleId, payload.translations);
+    await replaceArticleImages(
+      connection,
+      articleId,
+      galleryPlan
+        ? galleryPlan.galleryImageIds
+        : featuredImageId
+          ? [Number(featuredImageId)]
+          : [],
+    );
     return articleId;
   });
 }
@@ -629,6 +733,7 @@ async function updateArticle(id, payload, actor) {
     assertPublicationWriteAllowed(payload, actor);
 
     const isPublisher = canManagePublication(actor);
+    const galleryPlan = resolveGalleryPlan(payload);
     const fields = [];
     const values = [];
 
@@ -644,9 +749,11 @@ async function updateArticle(id, payload, actor) {
       fields.push("status = ?");
       values.push(payload.status);
     }
-    if (payload.featuredImageId !== undefined) {
+    if (galleryPlan || payload.featuredImageId !== undefined) {
       fields.push("featured_image_id = ?");
-      values.push(payload.featuredImageId);
+      values.push(
+        galleryPlan ? galleryPlan.featuredImageId : payload.featuredImageId,
+      );
     }
     if (isPublisher && payload.featured !== undefined) {
       fields.push("featured = ?");
@@ -699,6 +806,10 @@ async function updateArticle(id, payload, actor) {
       await upsertTranslations(connection, id, payload.translations);
     }
 
+    if (galleryPlan) {
+      await replaceArticleImages(connection, id, galleryPlan.galleryImageIds);
+    }
+
     return id;
   });
 }
@@ -735,6 +846,15 @@ async function getAdminArticleById(id, actor) {
      ORDER BY c.display_order ASC, c.id ASC`,
     [id],
   );
+  let gallery = await loadGallery(id);
+  if (!gallery.length && article.featured_image_id && article.file_url) {
+    gallery = [
+      {
+        id: Number(article.featured_image_id),
+        fileUrl: article.file_url,
+      },
+    ];
+  }
 
   return {
     id: Number(article.id),
@@ -758,6 +878,7 @@ async function getAdminArticleById(id, actor) {
       slug: item.slug,
     })),
     tags,
+    gallery,
     translations: translations.map((item) => ({
       id: Number(item.id),
       languageCode: item.language_code,

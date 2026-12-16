@@ -116,6 +116,43 @@ describe("article validators for single-language publishing", () => {
     assert.equal(update.translations.length, 1);
   });
 
+  it("accepts up to 5 gallery images and rejects a featured image outside the gallery", () => {
+    const parsed = articleWriteSchema.parse({
+      publicId: "story-gallery",
+      categorySlugs: ["business"],
+      featuredImageId: 2,
+      galleryImageIds: [2, 3, 4, 5, 6],
+      translations: [
+        {
+          languageCode: "en",
+          slug: "gallery-story",
+          title: "Gallery",
+          summary: "Summary",
+          content: [{ type: "p", text: "Paragraph" }],
+        },
+      ],
+    });
+    assert.equal(parsed.galleryImageIds.length, 5);
+
+    assert.throws(() =>
+      articleWriteSchema.parse({
+        publicId: "story-gallery-bad",
+        categorySlugs: ["business"],
+        featuredImageId: 9,
+        galleryImageIds: [2, 3],
+        translations: [
+          {
+            languageCode: "en",
+            slug: "gallery-bad",
+            title: "Gallery",
+            summary: "Summary",
+            content: [{ type: "p", text: "Paragraph" }],
+          },
+        ],
+      }),
+    );
+  });
+
   it("defaults public list language to hi and admin list language to all", () => {
     assert.equal(publicListQuerySchema.parse({}).language, "hi");
     assert.equal(adminListQuerySchema.parse({}).language, "all");

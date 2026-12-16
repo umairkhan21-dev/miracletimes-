@@ -59,6 +59,13 @@ export function adminArticleToPreviewArticle(
         : [],
       category,
       image: resolveMediaUrl(article.featuredImageUrl),
+      images: (() => {
+        const featured = resolveMediaUrl(article.featuredImageUrl);
+        const rest = (article.gallery || [])
+          .map((item) => resolveMediaUrl(item.fileUrl))
+          .filter((url) => url && url !== featured);
+        return featured ? [featured, ...rest] : rest;
+      })(),
       imageAlt: translation.imageAlt || translation.title.trim(),
       imageCaption: translation.imageCaption || undefined,
       imagePosition: translation.imagePosition || undefined,

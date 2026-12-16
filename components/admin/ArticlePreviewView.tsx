@@ -1,6 +1,6 @@
 "use client";
 
-import { NewsImage } from "@/components/NewsImage";
+import { StoryGallery } from "@/components/StoryGallery";
 import { categoryName } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
@@ -82,22 +82,18 @@ export function ArticlePreviewView({
           </p>
         </header>
 
-        {article.image ? (
-          <figure className="story-figure">
-            <div className="media media-lead">
-              <NewsImage
-                src={article.image}
-                alt={article.imageAlt}
-                priority
-                position={article.imagePosition}
-                sizes="(max-width: 760px) 100vw, 760px"
-              />
-            </div>
-            {article.imageCaption ? (
-              <figcaption>{article.imageCaption}</figcaption>
-            ) : null}
-          </figure>
-        ) : null}
+        <StoryGallery
+          images={
+            article.images?.length
+              ? article.images
+              : article.image
+                ? [article.image]
+                : []
+          }
+          alt={article.imageAlt}
+          caption={article.imageCaption}
+          position={article.imagePosition}
+        />
 
         <div className="story-body">
           {article.content.length ? (

@@ -142,6 +142,11 @@ function normalizeArticle(raw: ApiArticle): Article {
     content,
     category: String(raw.category ?? ""),
     image: resolveMediaUrl(raw.image),
+    images: Array.isArray(raw.images)
+      ? raw.images
+          .map((item) => resolveMediaUrl(String(item)))
+          .filter(Boolean)
+      : undefined,
     imageAlt: String(raw.imageAlt ?? ""),
     imageCaption: raw.imageCaption || undefined,
     imagePosition: raw.imagePosition || undefined,

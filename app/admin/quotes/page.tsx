@@ -69,8 +69,8 @@ export default function AdminQuotesPage() {
     event.preventDefault();
     const textHi = form.textHi.trim();
     const textEn = form.textEn.trim();
-    if (!textHi || !textEn) {
-      setError("Hindi and English quote text are required.");
+    if (!textHi && !textEn) {
+      setError("Add a Hindi quote, an English quote, or both.");
       return;
     }
 
@@ -83,7 +83,9 @@ export default function AdminQuotesPage() {
         setMessage("Quote updated.");
       } else {
         await createAdminQuote({ textHi, textEn });
-        setMessage("Quote published. It will disappear after 24 hours.");
+        setMessage(
+          "Quote published. It replaces the current quote in that language and stays until you publish another.",
+        );
       }
       setForm(emptyForm);
       setEditingId(null);
@@ -115,7 +117,7 @@ export default function AdminQuotesPage() {
   return (
     <AdminShell
       title="Quotes"
-      subtitle="Thought of the Day — each quote stays live for 24 hours"
+      subtitle="Thought of the Day — stays until you publish a new quote in that language"
     >
       {error ? <div className="admin-alert error">{error}</div> : null}
       {message ? <div className="admin-alert success">{message}</div> : null}
@@ -125,7 +127,7 @@ export default function AdminQuotesPage() {
         onSubmit={onSubmit}
       >
         <div>
-          <label className="admin-label">Hindi quote</label>
+          <label className="admin-label">Hindi quote (optional)</label>
           <textarea
             className="admin-textarea"
             value={form.textHi}
@@ -134,11 +136,11 @@ export default function AdminQuotesPage() {
             }
             rows={3}
             maxLength={500}
-            required
+            placeholder="Optional — leave blank if posting English only"
           />
         </div>
         <div>
-          <label className="admin-label">English quote</label>
+          <label className="admin-label">English quote (optional)</label>
           <textarea
             className="admin-textarea"
             value={form.textEn}
@@ -147,12 +149,13 @@ export default function AdminQuotesPage() {
             }
             rows={3}
             maxLength={500}
-            required
+            placeholder="Optional — leave blank if posting Hindi only"
           />
         </div>
         <p className="admin-muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-          New quotes go live immediately and expire automatically after 24 hours.
-          If several overlap, the newest one is shown on the site.
+          Fill one language or both. A quote stays on the site until you
+          publish a new one in that language. The new quote replaces the old
+          one. Hindi and English are separate.
         </p>
         <div className="admin-actions">
           <button
@@ -189,8 +192,7 @@ export default function AdminQuotesPage() {
                 <tr>
                   <th>Quote</th>
                   <th>Status</th>
-                  <th>Starts</th>
-                  <th>Expires</th>
+                  <th>Posted</th>
                   <th />
                 </tr>
               </thead>
@@ -198,8 +200,10 @@ export default function AdminQuotesPage() {
                 {quotes.map((quote) => (
                   <tr key={quote.id}>
                     <td>
-                      <div>{quote.textHi}</div>
-                      <div className="admin-muted">{quote.textEn}</div>
+                      <div>{quote.textHi?.trim() || "—"}</div>
+                      <div className="admin-muted">
+                        {quote.textEn?.trim() || "—"}
+                      </div>
                     </td>
                     <td>
                       <span className={`admin-badge ${quote.status}`}>
@@ -207,7 +211,6 @@ export default function AdminQuotesPage() {
                       </span>
                     </td>
                     <td>{formatWhen(quote.startsAt)}</td>
-                    <td>{formatWhen(quote.expiresAt)}</td>
                     <td>
                       <div className="admin-actions">
                         <button

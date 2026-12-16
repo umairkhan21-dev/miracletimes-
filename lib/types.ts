@@ -10,6 +10,8 @@ export type Article = {
   content: ContentBlock[];
   category: string;
   image: string;
+  /** Article gallery, featured image first. Homepage cards still use `image`. */
+  images?: string[];
   imageAlt: string;
   imageCaption?: string;
   imagePosition?: string;
