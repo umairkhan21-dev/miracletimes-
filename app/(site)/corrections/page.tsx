@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "शुद्धि नीति",
-  description: "मिरेकल टाइम्स पर सुधार कैसे माँगे जाएँ।",
+  description: "मिरैकल टाइम्स पर सुधार कैसे माँगे जाएँ।",
   alternates: { canonical: "/corrections/" },
 };
 

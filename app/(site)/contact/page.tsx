@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "संपर्क करें",
-  description: "मिरेकल टाइम्स डेस्क से संपर्क करने का पता।",
+  description: "मिरैकल टाइम्स डेस्क से संपर्क करने का पता।",
   alternates: { canonical: "/contact/" },
 };
 

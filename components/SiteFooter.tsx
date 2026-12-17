@@ -3,13 +3,14 @@
 import { useI18n } from "@/components/LanguageProvider";
 import { categories, infoLinks, navLabel } from "@/lib/categories";
 import { demoPath } from "@/lib/paths";
-import { site } from "@/lib/site";
+import { site, siteDisplayName } from "@/lib/site";
 import Image from "next/image";
 import Link from "next/link";
 
 export function SiteFooter() {
   const { t, locale } = useI18n();
   const year = new Date().getFullYear();
+  const brandName = siteDisplayName(locale);
 
   return (
     <footer className="site-footer">
@@ -19,7 +20,9 @@ export function SiteFooter() {
             <span className="brand-mark">
               <Image className="brand-logo" src="/mark.png" alt="" width={428} height={214} />
             </span>
-            <span className="brand-name">{site.name}</span>
+            <span className={`brand-name${locale === "hi" ? " is-hi" : ""}`}>
+              {brandName}
+            </span>
             <span className="brand-tag">{t("brand.tagline")}</span>
           </Link>
           <p>{t("brand.footerAbout")}</p>

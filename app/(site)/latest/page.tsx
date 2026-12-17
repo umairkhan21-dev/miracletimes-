@@ -7,7 +7,7 @@ export const revalidate = 120;
 
 export const metadata: Metadata = {
   title: "ताज़ा खबरें",
-  description: "मिरेकल टाइम्स की ताज़ा खबरें समय के क्रम में।",
+  description: "मिरैकल टाइम्स की ताज़ा खबरें समय के क्रम में।",
   alternates: { canonical: "/latest/" },
 };
 

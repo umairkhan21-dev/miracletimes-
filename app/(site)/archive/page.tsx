@@ -8,7 +8,7 @@ export const revalidate = 120;
 export const metadata: Metadata = {
   title: "संग्रह / Archive",
   description:
-    "मिरेकल टाइम्स का समाचार संग्रह — कम से कम दो वर्षों की प्रकाशित खबरें।",
+    "मिरैकल टाइम्स का समाचार संग्रह — कम से कम दो वर्षों की प्रकाशित खबरें।",
   alternates: { canonical: "/archive/" },
 };
 

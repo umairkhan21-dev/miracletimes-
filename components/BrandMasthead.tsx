@@ -2,14 +2,15 @@
 
 import { MastheadSearch } from "@/components/MastheadSearch";
 import { ThoughtOfTheDay } from "@/components/ThoughtOfTheDay";
-import { useT } from "@/components/LanguageProvider";
+import { useI18n } from "@/components/LanguageProvider";
 import { demoPath } from "@/lib/paths";
-import { site } from "@/lib/site";
+import { siteDisplayName } from "@/lib/site";
 import Image from "next/image";
 import Link from "next/link";
 
 export function BrandMasthead() {
-  const t = useT();
+  const { locale, t } = useI18n();
+  const brandName = siteDisplayName(locale);
 
   return (
     <div className="masthead">
@@ -25,7 +26,9 @@ export function BrandMasthead() {
               priority
             />
           </span>
-          <span className="brand-name">{site.name}</span>
+          <span className={`brand-name${locale === "hi" ? " is-hi" : ""}`}>
+            {brandName}
+          </span>
           <span className="brand-tag">{t("brand.tagline")}</span>
         </Link>
         <div className="mast-aside">

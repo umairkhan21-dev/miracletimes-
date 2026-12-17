@@ -279,6 +279,15 @@ html[data-ui-lang="en"] .site-shell:not(.is-lang-ready) {
   align-self: start;
 }
 
+.brand-name.is-hi {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  font-stretch: normal;
+  transform: none;
+}
+
 .brand-tag {
   grid-area: tag;
   display: block;
